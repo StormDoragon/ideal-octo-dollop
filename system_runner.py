@@ -74,12 +74,21 @@ def _run_single_goal(
     )
 
 
-def run_full_system(goal: str) -> dict[str, Any]:
+def run_full_system(goal: str, api_key: str | None = None) -> dict[str, Any]:
     """Run an orchestrated cycle plus one self-generated follow-up goal."""
 
-    strategist_agent = StrategistAgent(role="You are a strategist agent. Provide concise actionable steps.")
-    executor_agent = ExecutorAgent(role="You are an executor agent. Execute the requested step.")
-    critic_agent = CriticAgent(role="You are a critic agent. Evaluate quality and suggest improvements.")
+    strategist_agent = StrategistAgent(
+        role="You are a strategist agent. Provide concise actionable steps.",
+        api_key=api_key,
+    )
+    executor_agent = ExecutorAgent(
+        role="You are an executor agent. Execute the requested step.",
+        api_key=api_key,
+    )
+    critic_agent = CriticAgent(
+        role="You are a critic agent. Evaluate quality and suggest improvements.",
+        api_key=api_key,
+    )
     memory = ChromaMemoryStore(collection_name="memory", persist_path=".chroma")
 
     status = _run_single_goal(

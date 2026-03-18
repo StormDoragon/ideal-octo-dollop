@@ -11,10 +11,16 @@ from tool_system import web_search
 class BaseAgent:
     """Base class for role-primed agents using OpenAI chat completions."""
 
-    def __init__(self, role: str, model: str = "gpt-4o-mini", client: OpenAI | None = None) -> None:
+    def __init__(
+        self,
+        role: str,
+        model: str = "gpt-4o-mini",
+        client: OpenAI | None = None,
+        api_key: str | None = None,
+    ) -> None:
         self.role = role
         self.model = model
-        self.client = client or OpenAI()
+        self.client = client or OpenAI(api_key=api_key)
 
     def think(self, prompt: str) -> str:
         """Generate a role-aware response for a user prompt."""

@@ -58,6 +58,7 @@ export default function HomePage() {
   const [taskItems, setTaskItems] = useState<TaskItem[]>(initialTasks);
   const [logItems, setLogItems] = useState<string[]>(initialLogs);
   const [memoryItems, setMemoryItems] = useState(initialMemories);
+  const [personalApiKey, setPersonalApiKey] = useState("");
   const [input, setInput] = useState("");
   const [viewer, setViewer] = useState<"logs" | "memory">("logs");
   const [isSending, setIsSending] = useState(false);
@@ -98,7 +99,7 @@ export default function HomePage() {
       const response = await fetch(`${apiBaseUrl}/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal: value }),
+        body: JSON.stringify({ goal: value, api_key: personalApiKey || undefined }),
       });
 
       if (!response.ok) {
@@ -188,6 +189,16 @@ export default function HomePage() {
           </div>
 
           <div className="mt-3 flex gap-2">
+            <input
+              value={personalApiKey}
+              onChange={(event) => setPersonalApiKey(event.target.value)}
+              type="password"
+              placeholder="Personal OpenAI API key"
+              className="w-full rounded-xl border border-slate/20 bg-white px-3 py-2 text-sm outline-none ring-rust transition focus:ring-2"
+            />
+          </div>
+
+          <div className="mt-2 flex gap-2">
             <input
               value={input}
               onChange={(event) => setInput(event.target.value)}
