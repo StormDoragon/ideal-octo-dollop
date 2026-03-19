@@ -1,8 +1,10 @@
-openai>=1.60.0
-chromadb>=1.0.15
+fastapi==0.115.2
+uvicorn==0.32.0
+openai==1.51.2
+litellm==1.51.2
+chromadb==0.5.11
+duckduckgo-search==7.1.1
 requests>=2.32.3
-fastapi>=0.115.0
-uvicorn>=0.32.0
-python-dotenv>=1.0.1
-pydantic>=2.9.0
-pydantic-settings>=2.6.0
+python-dotenv==1.0.1
+pydantic==2.9.2
+pydantic-settings==2.6.1

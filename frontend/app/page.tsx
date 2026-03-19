@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 
-const VERSION = "3.14.7";
+const VERSION = "4.0.0";
 
 type ChatMessage = {
   id: number;
@@ -330,6 +330,10 @@ export default function HomePage() {
           )}
         </article>
       </section>
+
+      <footer className="mt-8 text-center font-[var(--font-ibm-plex-mono)] text-xs text-slate/40">
+        ideal-octo-dollop v{VERSION}
+      </footer>
     </main>
   );
 }

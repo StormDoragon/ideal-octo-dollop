@@ -2,23 +2,41 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import logging.config
 import math
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from system_runner import run_full_system
 from version import __version__
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
+
+class _JsonFormatter(logging.Formatter):
+    """Emit log records as single-line JSON for structured log ingestion."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        payload = {
+            "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            payload["exc_info"] = self.formatException(record.exc_info)
+        return json.dumps(payload)
+
+
+_handler = logging.StreamHandler()
+_handler.setFormatter(_JsonFormatter())
+logging.basicConfig(level=logging.INFO, handlers=[_handler], force=True)
 logger = logging.getLogger(__name__)
 
 
@@ -112,4 +130,4 @@ def run_agent(request: RunRequest) -> dict[str, object]:
 @app.get("/health")
 def health_check() -> dict[str, str]:
     """Liveness probe."""
-    return {"status": "healthy", "version": __version__}
+    return {"status": "ok", "version": __version__}

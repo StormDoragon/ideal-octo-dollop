@@ -76,8 +76,17 @@ class ExecutorAgent(BaseAgent):
 class CriticAgent(BaseAgent):
     """Review-focused agent."""
 
+    def __init__(self, role: str, memory: ChromaMemoryStore | None = None, **kwargs: Any) -> None:
+        super().__init__(role, **kwargs)
+        self.memory = memory
+
     def review(self, result: Any) -> str:
-        prompt = f"Evaluate this result and suggest improvements: {result}"
+        memories = self.memory.query(str(result)) if self.memory else []
+        context = "\n".join(memories) or "No prior context."
+        prompt = (
+            f"Prior context:\n{context}\n\n"
+            f"Evaluate this result and suggest improvements: {result}"
+        )
         return self.think(prompt)
 
     def reflect(self) -> str:

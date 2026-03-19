@@ -143,6 +143,7 @@ def run_full_system(
     critic_agent = CriticAgent(
         role="You are a critic agent. Evaluate quality and suggest improvements.",
         model=model,
+        memory=memory,
         api_key=api_key,
     )
     status = _run_single_goal(
