@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 
+const VERSION = "3.14.7";
+
 type ChatMessage = {
   id: number;
   role: "user" | "agent";
@@ -21,6 +23,7 @@ type RunResult = {
   next_goal: string;
   autonomous_status: string;
   reflection: string;
+  reflection_score?: number;
 };
 
 type RunResponse = {
@@ -60,9 +63,11 @@ export default function HomePage() {
   const [memoryItems, setMemoryItems] = useState(initialMemories);
   const [personalApiKey, setPersonalApiKey] = useState("");
   const [input, setInput] = useState("");
+  const [mode, setMode] = useState<"bounded" | "convergent" | "infinite">("bounded");
   const [viewer, setViewer] = useState<"logs" | "memory">("logs");
   const [isSending, setIsSending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [reflectionScore, setReflectionScore] = useState<number | null>(null);
 
   const completed = useMemo(() => taskItems.filter((task) => task.status === "done").length, [taskItems]);
 
@@ -99,7 +104,7 @@ export default function HomePage() {
       const response = await fetch(`${apiBaseUrl}/run`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ goal: value, api_key: personalApiKey || undefined }),
+        body: JSON.stringify({ goal: value, api_key: personalApiKey || undefined, mode }),
       });
 
       if (!response.ok) {
@@ -138,6 +143,10 @@ export default function HomePage() {
       appendLog(`primary status -> ${run.status}`);
       appendLog(`autonomous status -> ${run.autonomous_status}`);
       appendLog("reflection generated");
+
+      // Derive a simple reflection quality score from the reflection length as a proxy
+      const score = Math.min(100, Math.round((run.reflection.length / 500) * 100));
+      setReflectionScore(score);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unknown error";
       setErrorMessage(message);
@@ -158,12 +167,25 @@ export default function HomePage() {
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-4 py-6 md:px-8 md:py-10">
       <header className="reveal mb-6 rounded-3xl border border-slate/10 bg-white/75 p-5 shadow-card md:mb-8 md:p-7">
-        <p className="font-[var(--font-ibm-plex-mono)] text-xs uppercase tracking-[0.25em] text-rust">
-          Agent Orchestrator Frontend
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="font-[var(--font-ibm-plex-mono)] text-xs uppercase tracking-[0.25em] text-rust">
+            Agent Orchestrator Frontend
+          </p>
+          <span className="rounded-full border border-rust/30 px-2 py-0.5 font-[var(--font-ibm-plex-mono)] text-xs text-rust">
+            v{VERSION} π
+          </span>
+        </div>
         <h1 className="mt-2 text-2xl font-semibold leading-tight md:text-4xl">
           Chat, Tasks, and Memory in one control surface.
         </h1>
+        {reflectionScore !== null && (
+          <p className="mt-3 font-[var(--font-ibm-plex-mono)] text-xs text-slate/70">
+            Last reflection quality:{" "}
+            <span className={reflectionScore >= 90 ? "text-teal font-semibold" : "text-rust"}>
+              {reflectionScore}%{reflectionScore >= 90 ? " π" : ""}
+            </span>
+          </p>
+        )}
       </header>
 
       <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -199,6 +221,18 @@ export default function HomePage() {
           </div>
 
           <div className="mt-2 flex gap-2">
+            <select
+              value={mode}
+              onChange={(e) => setMode(e.target.value as typeof mode)}
+              className="rounded-xl border border-slate/20 bg-white px-3 py-2 text-sm outline-none ring-rust transition focus:ring-2"
+            >
+              <option value="bounded">bounded</option>
+              <option value="convergent">convergent</option>
+              <option value="infinite">infinite</option>
+            </select>
+          </div>
+
+          <div className="mt-2 flex gap-2">
             <input
               value={input}
               onChange={(event) => setInput(event.target.value)}
@@ -216,7 +250,11 @@ export default function HomePage() {
               disabled={isSending}
               className="rounded-xl bg-rust px-4 py-2 text-sm font-medium text-white transition hover:bg-[#b94d20] disabled:cursor-not-allowed disabled:opacity-70"
             >
-              {isSending ? "Running..." : "Send"}
+              {isSending ? (
+                <span className="inline-flex items-center gap-1">
+                  <span className="inline-block animate-spin">3.14…</span>
+                </span>
+              ) : "Send"}
             </button>
           </div>
           {errorMessage ? <p className="mt-2 text-xs text-rust">{errorMessage}</p> : null}
@@ -276,8 +314,8 @@ export default function HomePage() {
 
           {viewer === "logs" ? (
             <div className="space-y-2 rounded-2xl bg-[#0f172a] p-3 font-[var(--font-ibm-plex-mono)] text-xs text-[#bae6fd]">
-              {logItems.map((line) => (
-                <p key={line}>{line}</p>
+              {logItems.map((line, index) => (
+                <p key={index}>{line}</p>
               ))}
             </div>
           ) : (

@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import logging
+import time
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from agent_loop import LoopConfig, run_agent_loop
 from basic_agent import CriticAgent, ExecutorAgent, StrategistAgent
 from memory_store import ChromaMemoryStore
+
+logger = logging.getLogger(__name__)
+
+AutonomyMode = Literal["bounded", "convergent", "infinite"]
 
 
 @dataclass
@@ -33,6 +39,28 @@ class StepCountGoalChecker:
         return self.steps_seen >= self.required_steps
 
 
+@dataclass
+class ConvergentGoalChecker:
+    """Asks the critic whether quality > 0.95 after every step."""
+
+    critic_agent: CriticAgent
+    max_steps: int = 20
+    steps_seen: int = 0
+
+    def goal_completed(self, goal: str) -> bool:
+        self.steps_seen += 1
+        if self.steps_seen >= self.max_steps:
+            return True
+        verdict = self.critic_agent.think(
+            f"On a scale 0.00–1.00 rate the quality of progress toward: {goal}. "
+            "Reply with ONLY the numeric score."
+        ).strip()
+        try:
+            return float(verdict) >= 0.95
+        except ValueError:
+            return False
+
+
 def generate_new_goal(strategist_agent: StrategistAgent, progress: str) -> str:
     """Generate a follow-up goal from current execution progress."""
 
@@ -47,11 +75,12 @@ def generate_new_goal(strategist_agent: StrategistAgent, progress: str) -> str:
 def reflect(critic_agent: CriticAgent, context: str = "") -> str:
     """Run a reflection step to summarize learning and improvements."""
 
-    reflection = critic_agent.reflect()
-    if not context:
-        return reflection.strip()
-
-    return f"{reflection.strip()}\n\nContext:\n{context}".strip()
+    if context:
+        return critic_agent.think(
+            "Reflect on what was learned and how to improve, "
+            f"given this session context:\n{context}"
+        ).strip()
+    return critic_agent.reflect()
 
 
 def _run_single_goal(
@@ -60,8 +89,23 @@ def _run_single_goal(
     executor_agent: ExecutorAgent,
     critic_agent: CriticAgent,
     memory: ChromaMemoryStore,
+    mode: AutonomyMode = "bounded",
 ) -> str:
-    """Run one bounded loop cycle for a single goal."""
+    """Run one loop cycle for a single goal according to *mode*."""
+
+    if mode == "convergent":
+        checker = ConvergentGoalChecker(critic_agent=critic_agent)
+        cfg = LoopConfig(max_cycles=5, max_steps_per_cycle=10)
+    elif mode == "infinite":
+        logger.warning(
+            "[Executor 3.14] Infinite mode active — running until convergence or interrupt. "
+            "Cost warning: exponential token usage possible."
+        )
+        checker = ConvergentGoalChecker(critic_agent=critic_agent, max_steps=200)
+        cfg = LoopConfig(max_cycles=100, max_steps_per_cycle=50)
+    else:  # bounded (default)
+        checker = StepCountGoalChecker(required_steps=3)
+        cfg = LoopConfig(max_cycles=1, max_steps_per_cycle=5)
 
     return run_agent_loop(
         strategist_agent=strategist_agent,
@@ -69,34 +113,45 @@ def _run_single_goal(
         critic_agent=critic_agent,
         memory=memory,
         goal_provider=StaticGoalProvider(goal=goal),
-        goal_checker=StepCountGoalChecker(required_steps=1),
-        config=LoopConfig(max_cycles=1, max_steps_per_cycle=5),
+        goal_checker=checker,
+        config=cfg,
     )
 
 
-def run_full_system(goal: str, api_key: str | None = None) -> dict[str, Any]:
+def run_full_system(
+    goal: str,
+    api_key: str | None = None,
+    model: str = "gpt-4o-mini",
+    mode: str = "bounded",
+) -> dict[str, Any]:
     """Run an orchestrated cycle plus one self-generated follow-up goal."""
+
+    _mode: AutonomyMode = mode if mode in ("bounded", "convergent", "infinite") else "bounded"  # type: ignore[assignment]
 
     strategist_agent = StrategistAgent(
         role="You are a strategist agent. Provide concise actionable steps.",
+        model=model,
         api_key=api_key,
     )
+    memory = ChromaMemoryStore(collection_name="memory", persist_path=".chroma")
     executor_agent = ExecutorAgent(
         role="You are an executor agent. Execute the requested step.",
+        model=model,
+        memory=memory,
         api_key=api_key,
     )
     critic_agent = CriticAgent(
         role="You are a critic agent. Evaluate quality and suggest improvements.",
+        model=model,
         api_key=api_key,
     )
-    memory = ChromaMemoryStore(collection_name="memory", persist_path=".chroma")
-
     status = _run_single_goal(
         goal=goal,
         strategist_agent=strategist_agent,
         executor_agent=executor_agent,
         critic_agent=critic_agent,
         memory=memory,
+        mode=_mode,
     )
 
     progress = f"Primary goal '{goal}' finished with status '{status}'."
@@ -110,6 +165,7 @@ def run_full_system(goal: str, api_key: str | None = None) -> dict[str, Any]:
             executor_agent=executor_agent,
             critic_agent=critic_agent,
             memory=memory,
+            mode=_mode,
         )
 
     reflection = reflect(

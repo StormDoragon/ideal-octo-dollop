@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.chroma/
+.env
+.git/
+.github/
+.vscode/
+frontend/
+*.md

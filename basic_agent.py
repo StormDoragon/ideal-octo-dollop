@@ -5,7 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from openai import OpenAI
-from tool_system import web_search
+from memory_store import ChromaMemoryStore
+from tool_system import build_default_tool_registry
 
 
 class BaseAgent:
@@ -48,12 +49,28 @@ class StrategistAgent(BaseAgent):
 class ExecutorAgent(BaseAgent):
     """Execution-focused agent."""
 
-    def execute(self, task: str) -> Any:
-        if "search" in task.lower():
-            return web_search(task)
+    def __init__(self, role: str, memory: ChromaMemoryStore | None = None, **kwargs: Any) -> None:
+        super().__init__(role, **kwargs)
+        self.tools = build_default_tool_registry()
+        self.memory = memory
 
-        prompt = f"Execute this task: {task}"
-        return self.think(prompt)
+    def execute(self, step: str) -> Any:
+        memories = self.memory.query(step) if self.memory else []
+        context = "\n".join(memories) or "No prior context."
+
+        prompt = (
+            f"Context: {context}\nTask: {step}\n"
+            "Decide: use web_search or direct execution? Return ONLY tool name or 'direct'."
+        )
+        decision = self.think(prompt).strip().lower()
+
+        if "web_search" in decision:
+            try:
+                return self.tools.run("web_search", step)
+            except Exception as e:
+                return f"Tool failed: {e}"
+
+        return self.think(f"Execute this with context: {context}\nTask: {step}")
 
 
 class CriticAgent(BaseAgent):

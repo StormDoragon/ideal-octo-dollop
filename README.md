@@ -1,4 +1,9 @@
-# ideal-octo-dollop
+# ideal-octo-dollop π v3.14.7
+
+**Pi Day 2026 Release**  
+Multi-agent AI orchestration with memory, tools, reflection loops — now baked with extra π flavor.
+
+Current version: **3.14.7** (March 14, 2026 – because why not celebrate with agents that approximate infinity?)
 
 ## System Architecture (Big Picture)
 
